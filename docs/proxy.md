@@ -27,7 +27,11 @@ The controller configures the real iOS dynamic-store system proxy using x86Sim's
 native `netconfig` helper, then verifies it. Credentials remain in the host relay,
 not in the device or command line. Metrics contain aggregate counts and gateway
 status codes, not credentials or page content. Restart the relay to change its
-credentials; configuration is read once on startup.
+credentials; configuration is read once on startup. An upstream 407 or 410 blocks
+further gateway attempts until restart, preventing retries with rejected credentials
+or an expired session. The status is recorded as `blocked_upstream_status`; renew
+the provider session or correct credentials before restarting. No IP rotation is
+performed automatically.
 
 `--strict-egress` requires noninteractive sudo for iptables/ip6tables and cgroup
 matching. It allows phone loopback traffic and rejects other direct IPv4/IPv6

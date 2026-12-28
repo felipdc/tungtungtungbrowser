@@ -52,6 +52,7 @@ class ConnectRelay:
         self.config = config
         self.maximum_connections = maximum_connections
         self.active = 0
+        self.unavailable_status = None
         self.metrics = dict(connections=0, errors=0, up=0, down=0, statuses={})
 
     async def handle(self, reader, writer):
@@ -70,6 +71,8 @@ class ConnectRelay:
             if method != 'CONNECT' or not re.fullmatch(r'[A-Za-z0-9.-]{1,253}:443', target):
                 raise ValueError('Only HTTPS CONNECT on port 443 is supported')
             self.metrics['connections'] += 1
+            if self.unavailable_status is not None:
+                raise ConnectionError('Upstream credentials or session require renewal')
             config = self.config
             tls = ssl.create_default_context() if config.get('scheme', 'https') == 'https' else None
             fr, far = await asyncio.wait_for(asyncio.open_connection(config['host'], config['port'],
@@ -81,6 +84,11 @@ class ConnectRelay:
             reply = await asyncio.wait_for(fr.readuntil(b'\r\n\r\n'), 40)
             status = reply.split(b'\r\n', 1)[0].split()[1].decode('ascii')
             self.metrics['statuses'][status] = self.metrics['statuses'].get(status, 0) + 1
+            if status in ('407', '410'):
+                # Invalid credentials / gone sessions cannot recover by replaying
+                # the same CONNECT. Stop gateway retries until the relay restarts.
+                self.unavailable_status = status
+                self.metrics['blocked_upstream_status'] = status
             if status != '200':
                 raise ConnectionError('Upstream proxy rejected CONNECT')
             writer.write(b'HTTP/1.1 200 Connection Established\r\n\r\n')

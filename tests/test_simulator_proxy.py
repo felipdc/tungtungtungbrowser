@@ -57,3 +57,22 @@ class ProxyTests(unittest.IsolatedAsyncioTestCase):
             writer.close(); await writer.wait_closed()
         finally:
             server.close(); await server.wait_closed()
+
+    async def test_expired_session_stops_further_gateway_attempts(self):
+        requests=[]
+        async def gateway(reader,writer):
+            requests.append(await reader.readuntil(b'\r\n\r\n'))
+            writer.write(b'HTTP/1.1 410 Gone\r\n\r\n');await writer.drain();writer.close()
+        upstream=await asyncio.start_server(gateway,'127.0.0.1',0)
+        relay=ConnectRelay({'scheme':'http','host':'127.0.0.1','port':upstream.sockets[0].getsockname()[1]})
+        local=await asyncio.start_server(relay.handle,'127.0.0.1',0)
+        try:
+            for _ in range(2):
+                reader,writer=await asyncio.open_connection('127.0.0.1',local.sockets[0].getsockname()[1])
+                writer.write(b'CONNECT example.org:443 HTTP/1.1\r\n\r\n');await writer.drain()
+                self.assertIn(b'502',await reader.read())
+                writer.close();await writer.wait_closed()
+            self.assertEqual(len(requests),1)
+            self.assertEqual(relay.metrics['blocked_upstream_status'],'410')
+        finally:
+            local.close();upstream.close();await local.wait_closed();await upstream.wait_closed()
