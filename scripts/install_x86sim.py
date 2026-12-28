@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install verified upstream CPU tools outside the repository. Apple runtime is separate."""
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -48,7 +49,12 @@ def main():
     downloads = root / 'downloads'
     downloads.mkdir(parents=True, exist_ok=True)
     (root / 'bin').mkdir(exist_ok=True)
+    install_lock = (root / '.install.lock').open('a')
+    fcntl.flock(install_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     lock = json.loads((ROOT / 'runtime.lock.json').read_text())
+    receipt = root / 'install.json'
+    if (root / 'squashfs-root').exists() and (not receipt.exists() or json.loads(receipt.read_text()) != lock):
+        raise RuntimeError('Existing runtime is unrecognized or has different pins; use a new installation directory')
     for component in ('mobile_runner', 'x86sim'):
         entry = lock[component]
         fetch(entry['url'], downloads / entry['filename'], entry['sha256'])
@@ -66,8 +72,14 @@ def main():
     image = downloads / lock['x86sim']['filename']
     image.chmod(0o700)
     if not (root / 'squashfs-root').exists():
+        staging = root / 'extract-staging'
+        if staging.exists():
+            shutil.rmtree(staging)
+        staging.mkdir()
         with (downloads / 'extract.log').open('w') as log:
-            subprocess.run([str(image), '--appimage-extract'], cwd=root, stdout=log, stderr=subprocess.STDOUT, check=True)
+            subprocess.run([str(image), '--appimage-extract'], cwd=staging, stdout=log, stderr=subprocess.STDOUT, check=True)
+        (staging / 'squashfs-root').rename(root / 'squashfs-root')
+        staging.rmdir()
     if not os.access(root / 'squashfs-root/AppRun', os.X_OK):
         raise RuntimeError('Incomplete x86Sim extraction; inspect downloads/extract.log')
     (root / 'install.json').write_text(json.dumps(lock, indent=2) + '\n')

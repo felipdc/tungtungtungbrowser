@@ -119,13 +119,13 @@ class InspectorContractTest(unittest.IsolatedAsyncioTestCase):
             'targetInfo': {'targetId': 'page-b', 'type': 'page', 'isProvisional': True}}})
         await asyncio.gather(*s._tasks)
         self.assertEqual(s.target_id, 'page-a')
-        self.assertEqual(s._inspector.commands, ['Network.enable', 'Page.enable'])
+        self.assertEqual(s._inspector.commands, ['Inspector.enable', 'Network.enable', 'Page.enable', 'Inspector.initialized'])
         self.assertFalse(s._target_ready.is_set())
         s._receive(s._session_id, {'method': 'Target.didCommitProvisionalTarget',
                                  'params': {'oldTargetId': 'page-a', 'newTargetId': 'page-b'}})
         self.assertEqual(s.target_id, 'page-b')
         self.assertTrue(s._target_ready.is_set())
-        self.assertEqual(s._inspector.commands, ['Network.enable', 'Page.enable'])
+        self.assertEqual(s._inspector.commands, ['Inspector.enable', 'Network.enable', 'Page.enable', 'Inspector.initialized'])
 
     async def test_initial_provisional_target_can_commit_before_or_after_setup(self):
         for commit_first in (False, True):
@@ -146,7 +146,7 @@ class InspectorContractTest(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(s._target_ready.is_set())
                 s._check()
                 self.assertEqual(s.target_id, 'new-page')
-                self.assertEqual(s._inspector.commands, ['Network.enable', 'Page.enable'])
+                self.assertEqual(s._inspector.commands, ['Inspector.enable', 'Network.enable', 'Page.enable', 'Inspector.initialized'])
 
     async def test_provisional_commit_waits_for_paused_target_resume_ack(self):
         s = session_fixture()
@@ -592,72 +592,3 @@ class InspectorContractTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await value.body(), b'\0\1\2')
         with self.assertRaisesRegex(InspectorError, 'limit'):
             await value.body(max_bytes=2)
-
-
-class InspectorControlTest(unittest.IsolatedAsyncioTestCase):
-    async def test_direct_stream_delivers_large_frame_and_closes_native_owner(self):
-        payload = b'<p>native document</p>' * 65536
-        released = asyncio.Event()
-        greeting = {'protocol': 2, 'status': 'opened', 'pid': 12,
-                    'boot_uuid': '11223344-5566-7788-9900-aabbccddeeff', 'port': 1343}
-        async def server(reader, writer):
-            try:
-                self.assertEqual(await reader.readline(), b'open\n')
-                # The greeting and start of the plist can arrive in one packet.
-                writer.write(json.dumps(greeting).encode() + b'\n' + struct.pack('>I', len(payload)) + payload)
-                await writer.drain()
-                self.assertEqual(await reader.read(), b'')
-            finally:
-                writer.close()
-                await writer.wait_closed()
-                released.set()
-        class Service:
-            def __init__(self, reader, writer):
-                self.reader, self.writer = reader, writer
-            async def close(self):
-                self.writer.close()
-                await self.writer.wait_closed()
-        listener = await asyncio.start_server(server, '127.0.0.1', 0)
-        async def connected():
-            sock = socket.socket()
-            sock.setblocking(False)
-            await asyncio.get_running_loop().sock_connect(sock, listener.sockets[0].getsockname())
-            return sock
-        transport = InspectorTransport(bridge_socket=connected)
-        try:
-            with patch.dict(sys.modules, {'pymobiledevice3.service_connection': SimpleNamespace(ServiceConnection=Service)}):
-                service = await transport.open()
-                size, = struct.unpack('>I', await service.reader.readexactly(4))
-                self.assertEqual(await asyncio.wait_for(service.reader.readexactly(size), 5), payload)
-                await transport.close()
-                await asyncio.wait_for(released.wait(), 5)
-        finally:
-            await transport.close()
-            listener.close()
-            await listener.wait_closed()
-
-    async def test_bridge_identity_must_remain_stable(self):
-        base = {'protocol': 2, 'status': 'opened', 'pid': 12,
-                'boot_uuid': '11223344-5566-7788-9900-aabbccddeeff', 'port': 1343}
-        transport = InspectorTransport(timeout=0.2)
-        transport.reader = asyncio.StreamReader(limit=1024)
-        transport.writer = SimpleNamespace(write=lambda value: None, drain=AsyncMock())
-        transport.reader.feed_data(json.dumps(base).encode() + b'\n')
-        transport.identity = await transport._control('open', 'opened')
-        transport.reader.feed_data(json.dumps(base | {'status': 'active', 'pid': 13}).encode() + b'\n')
-        with self.assertRaises(InspectorError):
-            await transport._control('ping', 'active')
-
-    async def test_bridge_eof_and_oversized_reply_do_not_become_success(self):
-        for data in (b'', b'x' * 1500 + b'\n'):
-            transport = InspectorTransport(timeout=0.2)
-            transport.reader = asyncio.StreamReader(limit=1024)
-            transport.writer = SimpleNamespace(write=lambda value: None, drain=AsyncMock())
-            transport.reader.feed_data(data)
-            transport.reader.feed_eof()
-            with self.assertRaises((InspectorError, ValueError)):
-                await transport._control('open', 'opened')
-
-
-if __name__ == '__main__':
-    unittest.main()

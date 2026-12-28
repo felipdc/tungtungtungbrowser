@@ -9,9 +9,7 @@ Use Python 3.11 or newer. Run `python3 -m unittest discover -s tests -v` and
 `python3 -m compileall -q tungtungtungbrowser scripts`. For shell changes, run
 `bash -n` on the changed files. Check diagnostic JavaScript with `node --check`.
 Use `python3 scripts/check_public_tree.py` before preparing a source release.
-The native installer tests run on Linux with a C compiler (`cc`) and the
-OpenSSL 3 or 1.1 `libcrypto` runtime. They compile the installation core against
-synthetic cache fixtures and real temporary files; they need no firmware or VM.
+
 
 Changes to guest control need tests for the observable request contract,
 transport failures and evidence preservation. Live browser validation must
@@ -25,13 +23,11 @@ after the targeted checks pass; the source-release checks above still apply.
 Preserve failed attempts and compare unchanged behavior when warming could
 explain a candidate's success. A warm pass does not qualify cold startup.
 
-For resource changes, record guest and container limits, whole-cgroup peak
-memory, CPU usage and OOM events during a real browser workload. Separate cold
-boot, warm application launch and in-memory resume timings. Keep the original
-launch clock when retrying observers.
-Use the [CPU profiling guide](docs/cpu-profiling.md) when translated guest
-code dominates a host profile. Keep profile dumps and derived reports outside
-the source tree, and separate instrumented diagnosis from performance runs.
+For resource changes, record host limits, whole-phone cgroup peak memory,
+CPU usage and OOM events during a real browser workload. Separate cold boot,
+warm application launch and in-memory resume timings. Keep the original launch
+clock when retrying observers. Keep profile dumps outside the source tree and
+separate instrumented diagnosis from performance runs.
 
 Update `runtime.lock.json` deliberately and review upstream license changes.
 Document patches with their target revision, reason, validation and applicable

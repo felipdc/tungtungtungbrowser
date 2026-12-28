@@ -1,0 +1,75 @@
+import base64
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+from tungtungtungbrowser import Browser, Runtime, Screenshot, X86SimError
+from tungtungtungbrowser.cli import main
+from tungtungtungbrowser.guest import Guest
+from test_browser import NativeFixture, controlled_browser
+
+
+class NativeTests(unittest.TestCase):
+    def test_default_is_isolated_x86sim(self):
+        browser = Browser(phone='ttt-2')
+        self.assertEqual(browser.guest.phone, 'ttt-2')
+        self.assertIsInstance(browser.guest.runtime, Runtime)
+        self.assertEqual(browser.guest.runtime.environment()['MTLVK_DEVICE_ID'], 'cpu')
+
+    def test_input_failure_never_submits_or_retries(self):
+        guest = NativeFixture(); guest.drop_text = True
+        browser = controlled_browser(guest=guest, input_settle=0)
+        with self.assertRaises(X86SimError):
+            browser.goto('https://example.org/product', reuse_tab=True, expected_url='https://example.org/')
+        self.assertEqual(sum(m == 'input.paste' for m, _ in guest.calls), 1)
+        self.assertNotIn(('input.key', {'name': 'return'}), guest.calls)
+
+    def test_wrong_tab_rejected_before_typing(self):
+        guest = NativeFixture()
+        with self.assertRaises(X86SimError):
+            controlled_browser(guest=guest).goto('https://example.org/product', reuse_tab=True, expected_url='https://example.org/other')
+        self.assertFalse(any(m == 'input.paste' for m, _ in guest.calls))
+
+    def test_native_tap_uses_points_and_type_avoids_key_emulation(self):
+        runtime = Mock()
+        guest = Guest(phone='ttt-2', runtime=runtime)
+        guest.tap(120, 300)
+        self.assertEqual(runtime.run.call_args.args, ('tap', '120,300', '--after', 'none'))
+        guest.call('input.paste', text='https://example.org/a?x=1&y=2')
+        self.assertEqual(runtime.run.call_args.args, ('type', 'https://example.org/a?x=1&y=2', '--after', 'none'))
+        self.assertEqual(runtime.run.call_args.kwargs['phone'], 'ttt-2')
+
+    def test_snapshot_identity_must_match(self):
+        runtime = Mock(); runtime.run.return_value = {'phone': 'other', 'elements': []}
+        with self.assertRaises(X86SimError):
+            Guest(runtime=runtime).snapshot()
+
+    def test_screenshot_supports_downscaled_native_png(self):
+        from PIL import Image
+        from io import BytesIO
+        output = BytesIO(); Image.new('RGB', (268, 583)).save(output, format='PNG')
+        shot = Screenshot.from_native(dict(data=base64.b64encode(output.getvalue()).decode(),
+            width=268, height=583, coordinate_scale=2/3, mime_type='image/png'))
+        self.assertEqual(shot.mime_type, 'image/png')
+        self.assertEqual(shot.coordinate_scale, 2/3)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'screenshot.png'; shot.save(path)
+            with self.assertRaises(FileExistsError):
+                shot.save(path)
+
+    def test_cross_process_style_lease_rejects_second_browser(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = Runtime(directory=directory, state=directory)
+            first, second = Browser(runtime=runtime), Browser(runtime=runtime)
+            with first.control():
+                with self.assertRaises(X86SimError):
+                    with second.control():
+                        self.fail('Second browser acquired owned phone')
+            with second.control():
+                pass
+
+    def test_cli_constructs_phone_and_dispatches_type(self):
+        with patch('tungtungtungbrowser.cli.Browser') as browser:
+            self.assertEqual(main(['--phone', 'ttt-2', 'type', 'hello']), 0)
+            browser.return_value.type_text.assert_called_once_with('hello')
+            self.assertEqual(browser.call_args.kwargs['guest'].phone, 'ttt-2')

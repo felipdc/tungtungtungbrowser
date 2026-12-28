@@ -29,8 +29,7 @@ class _ProtocolCommandError(InspectorError):
         self.error = error
 
 
-class _InitialInspectorEOF(InspectorError):
-    """The native stream ended before its first identifier reply."""
+from .native_inspector import InitialInspectorEOF as _InitialInspectorEOF, NativeInspector
 
 
 def _timeout(value):
@@ -40,56 +39,7 @@ def _timeout(value):
 
 
 def _direct_inspector(service, receive, disconnected):
-    from pymobiledevice3.exceptions import ConnectionTerminatedError
-    from pymobiledevice3.services.webinspector import WebinspectorService
-
-    class DirectInspector(WebinspectorService):
-        # This adapter is tested against the pinned upstream revision. Its service
-        # is already open; no Lockdown pairing or automation session is used.
-        def __init__(self):
-            super().__init__(None)
-            self._service = service
-            self.receive_handlers['_rpc_applicationSentData:'] = self.page_data
-            self.receive_handlers['_rpc_applicationDisconnected:'] = self.application_disconnected
-            self.on_connection_lost = disconnected
-
-        async def connect(self):
-            if self._recv_task is not None:
-                return
-            await self._report_identifier()
-            try:
-                first = await self.service.recv_plist()
-            except ConnectionTerminatedError as error:
-                # Only this receive follows identifier registration alone.
-                # Send errors, malformed replies and later EOFs stay terminal.
-                # Upstream also wraps OSError in this exception; require its
-                # explicit end-of-stream cause instead of retrying I/O errors.
-                if not isinstance(error.__cause__, asyncio.IncompleteReadError):
-                    raise
-                raise _InitialInspectorEOF('Native Inspector closed before its initial reply') from error
-            await self._handle_recv(first)
-            self._recv_task = asyncio.create_task(self.receive_loop())
-
-        async def receive_loop(self):
-            try:
-                while True:
-                    await self._handle_recv(await self.service.recv_plist())
-            except asyncio.CancelledError:
-                raise
-            except Exception as error:
-                self._connection_lost = True
-                disconnected(error)
-
-        async def page_data(self, argument):
-            receive(argument.get('WIRDestinationKey'), json.loads(argument['WIRMessageDataKey']))
-
-        async def application_disconnected(self, argument):
-            await super()._handle_application_disconnected(argument)
-            callback = getattr(self, 'on_application_disconnected', None)
-            if callback is not None:
-                callback(argument['WIRApplicationIdentifierKey'])
-
-    return DirectInspector()
+    return NativeInspector(service, receive, disconnected)
 
 
 @dataclass
@@ -181,19 +131,21 @@ class InspectorSession:
     Browser provides navigation/input/screenshot methods; inspection reads use
     WebKit's DOM and Network domains, with no Runtime.evaluate calls.
     """
-    def __init__(self, *, transport=None, browser=None, url=None, new_tab_url=None, new_tab=False, retain_tab=False, timeout=30,
+    def __init__(self, *, transport=None, browser=None, url=None, page_id=None, new_tab_url=None, new_tab=False, retain_tab=False, timeout=30,
                  attachment_timeout=None, max_requests=512, max_events=128, max_metadata_bytes=4 * 1024**2):
         self.timeout = _timeout(timeout)
         self.attachment_timeout = None if attachment_timeout is None else _timeout(attachment_timeout)
         for limit in (max_requests, max_events):
             if type(limit) is not int or not 1 <= limit <= 4096:
                 raise ValueError('Retention limits must be integers between 1 and 4096')
-        browser_cid = getattr(getattr(browser, 'guest', None), 'cid', None)
+        native = getattr(browser, 'guest', None)
         self.transport = transport or InspectorTransport(
-            cid=browser_cid if browser_cid is not None else 3, timeout=timeout)
-        transport_cid = getattr(self.transport, 'cid', None)
-        if browser_cid is not None and transport_cid is not None and browser_cid != transport_cid:
-            raise ValueError('Browser and Inspector transport target different guest CIDs')
+            runtime=getattr(native, 'runtime', None), phone=getattr(native, 'phone', 'ttt-1'), timeout=timeout)
+        if (getattr(native, 'phone', None) is not None and getattr(self.transport, 'phone', None) is not None
+                and native.phone != self.transport.phone):
+            raise ValueError('Browser and Inspector transport target different phones')
+        self.page_id = page_id
+        self._browser_control = None
         self.browser, self.url = browser, url
         if type(new_tab) is not bool:
             raise ValueError('new_tab must be a boolean')
@@ -315,6 +267,10 @@ class InspectorSession:
             raise InspectorError('Inspector session is single-use')
         stage = 'transport'
         try:
+            if self.browser is not None and callable(getattr(self.browser, 'control', None)):
+                ownership = self.browser.control()
+                ownership.__enter__()
+                self._browser_control = ownership
             budget = self.timeout if self.attachment_timeout is None else self.attachment_timeout
             async with asyncio.timeout(budget):
                 service = await self.transport.open()
@@ -348,7 +304,8 @@ class InspectorSession:
                                if app.bundle == 'com.apple.mobilesafari'
                                for page in self._inspector.application_pages.get(app.id_, {}).values()
                                if page.type_.value in ('WIRTypeWebPage', 'WIRTypeWeb')
-                               and (self.url is None or page.web_url == self.url)]
+                               and (self.url is None or page.web_url == self.url)
+                               and (self.page_id is None or str(page.id_) == str(self.page_id))]
                     if len(matches) > 1:
                         raise InspectorError('More than one Safari tab matches; specify a unique URL')
                     if matches:
@@ -578,10 +535,12 @@ class InspectorSession:
 
     async def _setup_target(self, target, paused):
         try:
-            await self._command('Network.enable', target=target)
-            await self._command('Page.enable', target=target)
+            for method in ('Inspector.enable', 'Network.enable', 'Page.enable', 'Inspector.initialized'):
+                if target not in self._targets:
+                    return
+                await self._command(method, target=target)
         finally:
-            if paused:
+            if paused and target in self._targets:
                 # Resume even if setup fails or is cancelled. The closing session
                 # also tears down the native inspection socket; no debugger is enabled.
                 async with asyncio.timeout(5):
@@ -814,6 +773,11 @@ class InspectorSession:
             elif not future.cancelled():
                 future.exception()
 
+    async def document_url(self):
+        async with self._dom_lock:
+            _, _, document = await self._document()
+            return document['root'].get('documentURL', '')
+
     async def content(self):
         """Serialize the current rendered DOM; this is not the original HTML response."""
         async with self._dom_lock:
@@ -955,7 +919,7 @@ class InspectorSession:
 
         Two temporary Inspector highlights locate a screen point. The native
         element picker checks its DOM identity before a separate real contact.
-        Requires the pointer extra and the calibrated portrait touch helper.
+        Requires the pointer extra and native simulator touch support.
         Does not scroll, retry input, or assert the page's resulting behavior.
         """
         from .browser import SAFARI, Screenshot
@@ -964,7 +928,7 @@ class InspectorSession:
             import PIL  # noqa: F401 -- fail before changing Inspector state
         except ImportError as error:
             raise InspectorError('Selector clicks require pip install .[pointer]') from error
-        if self.browser is None or getattr(self.browser.guest, 'touch_helper_sha256', None) is None:
+        if self.browser is None or not (getattr(self.browser.guest, 'native_touch_capable', False) is True or getattr(self.browser.guest, 'touch_helper_sha256', None) is not None):
             raise InspectorError('Selector clicks require a Browser with the calibrated native touch helper')
         async with asyncio.timeout(_timeout(timeout)), self._native_lock, self._dom_lock:
             self._check()
@@ -1017,8 +981,8 @@ class InspectorSession:
                     point = highlight_point(images, colors)
                 except PointerGeometryError as error:
                     raise InspectorError(str(error)) from error
-                if (point['screen_width'], point['screen_height'], point['coordinate_scale']) != (393, 852, 3):
-                    raise InspectorError('Highlight geometry does not match the calibrated touch display')
+                if min(point['screen_width'], point['screen_height'], point['coordinate_scale']) <= 0:
+                    raise InspectorError('Native highlight geometry is invalid')
                 await self._command('DOM.hideHighlight', target=target)
                 highlight_requested = False
                 await self._command('Inspector.enable', target=target)
@@ -1316,6 +1280,14 @@ class InspectorSession:
                 await asyncio.sleep(0.05)
 
     async def _close(self):
+        try:
+            await self._close_resources()
+        finally:
+            if self._browser_control is not None:
+                self._browser_control.__exit__(None, None, None)
+                self._browser_control = None
+
+    async def _close_resources(self):
         actions = list(self._pointer_actions)
         for action in actions:
             action.cancel()

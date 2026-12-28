@@ -188,7 +188,7 @@ def main():
         server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
         cleanup.callback(server.server_close)
         print(json.dumps({'listen': '127.0.0.1', 'port': server.server_port,
-                          'path': prefix, 'qemu_guest_url': f'http://10.0.2.2:{server.server_port}{prefix}'}), flush=True)
+                          'path': prefix, 'phone_url': f'http://127.0.0.1:{server.server_port}{prefix}'}), flush=True)
         server.serve_forever()
 
 

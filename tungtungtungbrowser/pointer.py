@@ -44,7 +44,7 @@ def highlight_point(images, colors):
         if (type(width) is not int or type(height) is not int or width < 1 or height < 1
                 or width * height > 16_000_000 or isinstance(scale, bool)
                 or not isinstance(scale, (int, float)) or not math.isfinite(scale)
-                or not 1 <= scale <= 4 or not isinstance(getattr(image, 'jpeg', None), bytes)
+                or not 0 < scale <= 4 or not isinstance(getattr(image, 'jpeg', None), bytes)
                 or len(image.jpeg) > 32 * 1024**2):
             raise PointerGeometryError('Unsupported native screenshot geometry')
         current = (width, height, scale)
@@ -53,7 +53,7 @@ def highlight_point(images, colors):
         geometry = current
         try:
             with Image.open(io.BytesIO(image.jpeg)) as decoded:
-                if decoded.format != 'JPEG' or decoded.size != (width, height):
+                if decoded.format not in ('JPEG', 'PNG') or decoded.size != (width, height):
                     raise PointerGeometryError('Native image dimensions or format disagree')
                 rgb = decoded.convert('RGB')
         except (OSError, ValueError) as error:

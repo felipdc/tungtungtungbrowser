@@ -154,7 +154,7 @@ class OwnedSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(session._target_ready.is_set())  # Cleanup woke waiters.
         self.assertEqual(native.events, ['open', 'attach', 'detach'])
         self.assertEqual(native.commands,
-            ['Network.enable', 'Page.enable', 'Target.setPauseOnStart'])  # Cleanup releases the hold.
+            ['Inspector.enable', 'Network.enable', 'Page.enable', 'Inspector.initialized', 'Target.setPauseOnStart'])  # Cleanup releases the hold.
         self.assertIn('target_initialization', caught.exception.__notes__[0])
         self.assertNotIn('fixture.invalid', caught.exception.__notes__[0])
         session.transport.close.assert_awaited_once()
@@ -594,7 +594,7 @@ class OwnedSessionTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(native.events, ['open', 'attach'])
                 before = len(guest.calls)
                 await session.goto('https://second.invalid/product')
-                self.assertEqual([method for method, _ in guest.calls[before:]].count('apps.foreground'), 1)
+                self.assertEqual([method for method, _ in guest.calls[before:]].count('apps.foreground'), 2)
                 self.assertEqual(native.pages['2'].web_url, 'https://second.invalid/product')
                 self.assertEqual(native.pages['1'].web_url, 'https://example.org/')
         self.assertEqual(session.tab_cleanup['status'], 'closed')

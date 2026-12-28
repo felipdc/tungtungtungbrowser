@@ -6,8 +6,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-FORBIDDEN_PARTS = {'.state', 'artifacts', 'vendor', '.venv', '__pycache__'}
-FORBIDDEN_SUFFIXES = {'.ipsw', '.img', '.qcow2', '.pem', '.key', '.p12', '.pfx', '.deb', '.rpm'}
+FORBIDDEN_PARTS = {'.state', 'artifacts', 'vendor', '.venv', '__pycache__', 'catalog', 'evidence', 'downloads'}
+FORBIDDEN_SUFFIXES = {'.ipsw', '.img', '.qcow2', '.pem', '.key', '.p12', '.pfx', '.deb', '.rpm', '.appimage'}
 PRIVATE_KEY = re.compile(rb'-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----')
 
 

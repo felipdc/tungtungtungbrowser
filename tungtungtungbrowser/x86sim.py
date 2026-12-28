@@ -81,7 +81,7 @@ class Runtime:
         phone_name(pool)
         if type(count) is not int or not 1 <= count <= 100:
             raise ValueError('count must be between 1 and 100')
-        with self.lease('pool-' + pool):
+        with self.lease(pool + '-pool' if len(pool) <= 59 else pool):
             if self.status(pool).get('members'):
                 raise X86SimError('Pool already exists; start its existing phones instead')
             result = self.run('pool', 'up', count, '--pool', pool, '--os', os_version,
@@ -102,6 +102,10 @@ class Runtime:
         while time.monotonic() < deadline:
             member = next((m for m in self.status(pool).get('members', []) if m['phone'] == phone), None)
             if member and member.get('ready') and not member.get('frozen') and not member.get('hung'):
+                saved_proxy = self.state / 'proxies' / (phone + '.json')
+                if saved_proxy.exists():
+                    from .proxy import configure
+                    configure(self, phone, **json.loads(saved_proxy.read_text()), persist=False)
                 return member
             if member and member['phase'] == 'off':
                 raise X86SimError('Phone stopped during boot')
