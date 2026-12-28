@@ -1,9 +1,28 @@
 {
-  "repository": "https://github.com/YahiaAngelo/vphone-linux.git",
-  "commit": "888d17ca17268aaecd277c64f2d95385b184744b",
-  "vphone_cli_version": "2.14.2",
+  "backend": "x86sim",
   "hardware_gpu_allowed": false,
   "renderer": "lavapipe",
   "browser": "com.apple.mobilesafari",
-  "page_javascript_injection_allowed": false
+  "page_javascript_injection_allowed": false,
+  "ios_runtime": {
+    "version": "27.2",
+    "build": "24B8117",
+    "download_separately": true
+  },
+  "mobile_runner": {
+    "version": "0.2.0",
+    "source": "https://github.com/nassim-arifette/mobile-runner/tree/4fe476a1aa367b2d00bc32287276211f8eb23509",
+    "url": "https://github.com/nassim-arifette/mobile-runner/releases/download/v0.2.0/mobile-runner-0.2.0-x64.zip",
+    "filename": "mobile-runner-0.2.0-x64.zip",
+    "sha256": "ad7792deb19158610b045f4e1bbdfde56b6fb2a9e5f767c19d7c9c26404814b0",
+    "member": "mobile-runner-0.2.0/linux-x64/mobile-runner",
+    "binary_sha256": "2258a4d63babff633acaf1fefcd16d8f8d3296c2f8720f252e8037cab96ae065"
+  },
+  "x86sim": {
+    "version": "0.22.1",
+    "source": "https://github.com/x86sim/x86sim/tree/v0.22.1",
+    "url": "https://github.com/x86sim/x86sim/releases/download/v0.22.1/x86sim-0.22.1-x86_64.AppImage",
+    "filename": "x86sim-0.22.1-x86_64.AppImage",
+    "sha256": "6e6eb92a85d4b0f0df638af11d499088ea8101f70bdb8681701efa59c372f85a"
+  }
 }
