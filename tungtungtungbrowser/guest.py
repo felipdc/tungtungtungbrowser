@@ -1,11 +1,13 @@
 """Native simulator control through the pinned x86Sim CLI; no firmware daemon."""
 import base64
 import math
+import re
 from pathlib import Path
 import tempfile
 import time
 from urllib.parse import urlsplit
 from .x86sim import Runtime, X86SimError, phone_name
+from .native_ui import NativeUI
 
 GuestError = X86SimError
 
@@ -47,7 +49,7 @@ class Guest:
         return self.runtime.run(*args, phone=self.phone, timeout=self.timeout, json_output=json_output)
 
     def snapshot(self):
-        result = self.command('snapshot', json_output=True)
+        result = NativeUI(self.runtime, self.phone).snapshot()
         if result.get('phone') != self.phone or not isinstance(result.get('elements'), list):
             raise GuestError('Native snapshot does not identify the selected phone')
         return result
@@ -73,9 +75,9 @@ class Guest:
             raise GuestError('Unique native Safari address field is unavailable')
         field = dict(fields[0])
         field['value'] = field['value'].lstrip('\u200e\u200f')
-        field['source'] = 'x86sim_accessibility'
+        field['source'] = 'native_focused_field'
         field['screen'] = snapshot.get('screen')
-        field['blank'] = any(e.get('role') == 'webview' and e.get('value') == 'about:blank' for e in snapshot['elements'])
+        field['blank'] = field['value'] == '' and field.get('placeholder') == 'Search or enter website'
         return field
 
     def focus_address(self, expected_pid):
@@ -89,9 +91,9 @@ class Guest:
         x, y, width, height = frame
         if min(x, y) < 0 or min(width, height) <= 0 or x + width > screen[0] or y + height > screen[1]:
             raise GuestError('Native address is outside the screen')
-        self.tap(x + width / 2, y + height / 2)
-        time.sleep(.2)
-        return self.read_address(expected_pid)
+        # Cmd-L already focused this verified native UITextField. No DOM walk
+        # or redundant touch is needed before typing.
+        return field
 
     def health(self):
         snapshot = self.snapshot()
@@ -145,12 +147,19 @@ class Guest:
             text = params['text']
             if not isinstance(text, str) or not 0 < len(text.encode()) <= 65536 or '\x00' in text:
                 raise ValueError('Text must contain 1–65536 UTF-8 bytes without NUL')
-            if text.startswith('-'):
+            pieces = re.split(r'(\r\n|\r|\n)', text)
+            if any(piece.startswith('-') for piece in pieces):
                 raise ValueError('Leading-hyphen text is not supported by the pinned native CLI')
-            self.command('type', text, '--after', 'none')
+            # The upstream type-with-newline helper reads a full web snapshot.
+            # Send explicit native Return keys instead; never invoke that path.
+            for piece in pieces:
+                if piece in ('\r', '\n', '\r\n'):
+                    self.command('key', 'return', '--after', 'none')
+                elif piece:
+                    self.command('type', piece, '--after', 'none')
             return {'requested': True}
         if method == 'input.button' and params.get('name') == 'home':
-            self.command('key', 'home', '--after', 'none')
+            self.command('home', '--after', 'none')
             return {'button': 'home', 'dispatched': True}
         if method == 'screen.screenshot':
             with tempfile.TemporaryDirectory(prefix='ttt-screen-') as directory:

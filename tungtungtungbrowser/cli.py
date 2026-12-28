@@ -23,7 +23,7 @@ def parser():
     start = phones.add_parser('start'); start.add_argument('--pool', default='ttt')
     phones.add_parser('stop')
     status = phones.add_parser('status'); status.add_argument('--pool', default='ttt')
-    for name in ('health', 'device', 'launch'):
+    for name in ('health', 'device', 'launch', 'home'):
         commands.add_parser(name)
     go = commands.add_parser('goto'); go.add_argument('url')
     screen = commands.add_parser('screenshot'); screen.add_argument('path')

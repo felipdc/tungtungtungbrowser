@@ -183,6 +183,18 @@ class InspectorContractTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(s._target_ready.is_set())
         self.assertNotIn('page-b', s._initialized_targets)
 
+    async def test_destroyed_target_command_failure_does_not_poison_replacement(self):
+        s = InspectorSession()
+        s._targets = {'old', 'new'}
+        s.target_id = 'new'
+        async def command(method, **options):
+            s._targets.discard('old')
+            raise InspectorError('Page process was destroyed during the command')
+        s._command = command
+        await s._setup_target('old', False)
+        self.assertIsNone(s._failure)
+        self.assertNotIn('old', s._initialized_targets)
+
     async def test_destroyed_target_is_not_marked_initialized_by_late_setup_completion(self):
         s = session_fixture()
         original = s._inspector.send_socket_data

@@ -11,7 +11,7 @@ request means its outcome is unknown. Input is never automatically replayed.
 then verifies typed text before submitting. For an existing tab, supply
 `expected_url` and `expected_pid` or use `InspectorSession.goto` to bind these
 guards to the inspected document. Native accessibility currently expects Safari's
-English `Address` field label. Arbitrary text beginning with `-` is rejected by
+English `Address` field label and portrait orientation. Arbitrary text beginning with `-` is rejected by
 the pinned CLI adapter.
 
 Use `InspectorSession(browser=browser, url=EXACT_URL)` for an existing tab or
@@ -57,3 +57,10 @@ peaks, lifetime cgroup peak, memory-event deltas and host available RAM. One cor
 means one CPU-second per wall second. Shared host services are outside this phone
 cgroup; leave host headroom. Keep cold boot and warm navigation recordings separate.
 Changing the phone cgroup or its limits fails the run and preserves partial evidence.
+
+Foreground, address-field and screenshot geometry reads use x86Sim's native
+`info` / `focus` socket operations. `Browser.device()` returns process/focused-field
+metadata, not a web accessibility tree. The upstream full `snapshot` command walks
+web DOMs using isolated-world JavaScript; the controller deliberately avoids that
+path. Use Inspector DOM methods for page inspection. Explicit calls to upstream
+commands outside this API have their own behavior.

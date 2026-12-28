@@ -40,9 +40,10 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(runtime.run.call_args.kwargs['phone'], 'ttt-2')
 
     def test_snapshot_identity_must_match(self):
-        runtime = Mock(); runtime.run.return_value = {'phone': 'other', 'elements': []}
-        with self.assertRaises(X86SimError):
-            Guest(runtime=runtime).snapshot()
+        with patch('tungtungtungbrowser.guest.NativeUI') as native:
+            native.return_value.snapshot.return_value = {'phone': 'other', 'elements': []}
+            with self.assertRaises(X86SimError):
+                Guest(runtime=Mock()).snapshot()
 
     def test_screenshot_supports_downscaled_native_png(self):
         from PIL import Image
@@ -90,3 +91,16 @@ class NativeTests(unittest.TestCase):
         browser = Browser(guest=Guest(runtime=runtime))
         browser.swipe(20, 300, 20, 100, seconds=.6)
         self.assertEqual(runtime.run.call_args.args, ('swipe', '20,300', '20,100', '600', '--after', 'none'))
+
+    def test_home_uses_native_home_action(self):
+        runtime = Mock()
+        guest = Guest(runtime=runtime)
+        guest.call('input.button', name='home')
+        self.assertEqual(runtime.run.call_args.args, ('home', '--after', 'none'))
+
+    def test_multiline_input_uses_explicit_keys_without_web_snapshot(self):
+        runtime = Mock()
+        Guest(runtime=runtime).call('input.paste', text='one\ntwo')
+        self.assertEqual([c.args for c in runtime.run.call_args_list], [
+            ('type', 'one', '--after', 'none'), ('key', 'return', '--after', 'none'),
+            ('type', 'two', '--after', 'none')])

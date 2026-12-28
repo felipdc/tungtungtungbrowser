@@ -542,12 +542,23 @@ class InspectorSession:
                 if target not in self._targets:
                     return
                 await self._command(method, target=target)
+        except (InspectorError, TimeoutError):
+            # A provisional page can be replaced while its enable reply is in
+            # flight. Its destruction already failed those pending commands;
+            # it must not poison the replacement page's independent setup.
+            if target in self._targets:
+                raise
+            return
         finally:
             if paused and target in self._targets:
                 # Resume even if setup fails or is cancelled. The closing session
                 # also tears down the native inspection socket; no debugger is enabled.
-                async with asyncio.timeout(5):
-                    await self._root_command('Target.resume', targetId=target)
+                try:
+                    async with asyncio.timeout(5):
+                        await self._root_command('Target.resume', targetId=target)
+                except (InspectorError, TimeoutError):
+                    if target in self._targets:
+                        raise
         if target in self._targets:
             self._initialized_targets.add(target)
             if self.target_id == target:

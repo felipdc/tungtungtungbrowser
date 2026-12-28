@@ -46,3 +46,14 @@ download. Source installation does not start phones automatically.
 Stop every phone with `phone stop` when finished. Persistent cookies and phone
 data remain in the catalog for later starts. Terminating a cloud instance does
 not remove separately retained disks; manage those explicitly in deployment.
+
+After boot, run the local native integration check (requires `.[pointer]`):
+
+```sh
+python scripts/check_native_browser.py --phone ttt-1 --output /tmp/native-check-001
+```
+
+It serves a local fixture, opens an owned Safari tab, uses a native selector click,
+checks the resulting JSON response and trusted input record, saves a native PNG,
+and verifies tab cleanup. It performs no external-site requests. Keep the output
+outside the checkout. A failure retains its evidence and returns a nonzero status.
