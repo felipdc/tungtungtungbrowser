@@ -44,6 +44,8 @@ python -m tungtungtungbrowser capture https://example.org/ \
 A capture opens an owned tab, optionally visits `--homepage` first, navigates to
 the requested URL and saves HTML, a native PNG and a JSON manifest. Use
 `--response-url 'https://example.org/api/*'` to retain matching response bodies.
+Use `--expect-url` to require a final document URL glob and reject unexpected redirects.
+At most 16 response bodies / 64 MiB are retained per capture.
 Failed attempts retain their manifest and a best-effort native screenshot.
 Output directories must be new. Capture completion is evidence collection;
 validate HTTP status and actual data fields before calling a product successful.

@@ -9,6 +9,7 @@ import threading
 import time
 from urllib.parse import quote, urlsplit
 from .guest import Guest, GuestError, contact_hold_ms, web_url
+from .inspector_transport import InspectorError
 
 SAFARI = 'com.apple.mobilesafari'
 _CONFIGURED_TOUCH_HOLD = object()
@@ -65,6 +66,9 @@ class Screenshot:
     height: int
     coordinate_scale: float
     mime_type: str = 'image/jpeg'
+    frame_age_ms: int | float | None = None
+    frame_seq: int | None = None
+    frame_fresh: bool | None = None
 
     @property
     def jpeg(self):
@@ -88,9 +92,9 @@ class Screenshot:
                     raise ValueError('PNG dimensions disagree')
             elif mime != 'image/jpeg' or not raw.startswith(b'\xff\xd8') or not raw.endswith(b'\xff\xd9'):
                 raise ValueError('Invalid image format')
-        except (KeyError, TypeError, ValueError) as error:
+        except (KeyError, TypeError, ValueError, InspectorError) as error:
             raise GuestError('Invalid native screenshot') from error
-        return cls(raw, width, height, scale, mime)
+        return cls(raw, width, height, scale, mime, value.get('frame_age_ms'), value.get('frame_seq'), value.get('frame_fresh'))
 
     def save(self, path, *, overwrite=False):
         path = Path(path)
@@ -101,7 +105,8 @@ class Screenshot:
 
     def metadata(self):
         return {'source': 'native_simulator_frame', 'mime_type': self.mime_type, 'bytes': len(self.data),
-                'width': self.width, 'height': self.height, 'coordinate_scale': self.coordinate_scale}
+                'width': self.width, 'height': self.height, 'coordinate_scale': self.coordinate_scale,
+                'frame_age_ms': self.frame_age_ms, 'frame_seq': self.frame_seq, 'frame_fresh': self.frame_fresh}
 
 
 class Browser:
@@ -174,6 +179,10 @@ class Browser:
 
     def goto(self, url, *, reuse_tab=False, expected_url=None, expected_pid=None, focus_read_timeout=0):
         web_url(url)
+        if type(focus_read_timeout) not in (int, float) or not math.isfinite(focus_read_timeout) or not 0 <= focus_read_timeout <= 30:
+            raise ValueError('focus_read_timeout must be between 0 and 30 seconds')
+        if expected_pid is not None and (type(expected_pid) is not int or expected_pid <= 1):
+            raise ValueError('expected_pid must be a positive Safari process identifier')
         if expected_url is not None:
             _expected_address(expected_url)
         if (expected_url is not None or expected_pid is not None) and not reuse_tab:
@@ -184,6 +193,11 @@ class Browser:
                 return {'url': url, 'requested': True, 'method': 'native_open_url', 'navigation_verified': False}
             foreground = self._foreground(expected_pid)
             field = self._address(foreground, focus=True)
+            read_deadline = time.monotonic() + focus_read_timeout
+            while (focus_read_timeout and expected_url is not None and not _matches_active_url(field['value'], expected_url)
+                   and time.monotonic() < read_deadline):
+                time.sleep(.1)
+                field = self._address(foreground)
             if expected_url is not None and not (_matches_active_url(field['value'], expected_url)
                     or expected_url == 'about:blank' and field.get('blank') is True and field['value'] in ('', 'Search or enter website')):
                 raise GuestError('Active Safari tab does not contain the expected URL; navigation not submitted')
@@ -236,5 +250,5 @@ class Browser:
         if any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in (x1, y1, x2, y2)) or not .1 <= seconds <= 10:
             raise ValueError('Swipe requires nonnegative points and 0.1–10 seconds')
         with self._lock, self.control():
-            self.guest.command('swipe', f'{x1:g},{y1:g}', f'{x2:g},{y2:g}', '--ms', str(round(seconds * 1000)), '--after', 'none')
+            self.guest.command('swipe', f'{x1:g},{y1:g}', f'{x2:g},{y2:g}', str(round(seconds * 1000)), '--after', 'none')
             return {'requested': True, 'page_result_verified': False}

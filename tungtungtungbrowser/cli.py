@@ -31,9 +31,11 @@ def parser():
     key = commands.add_parser('key'); key.add_argument('key')
     text = commands.add_parser('type'); text.add_argument('text')
     cap = commands.add_parser('capture'); cap.add_argument('url'); cap.add_argument('--output', required=True)
-    cap.add_argument('--homepage'); cap.add_argument('--response-url'); cap.add_argument('--expect-text')
+    cap.add_argument('--expect-url'); cap.add_argument('--homepage'); cap.add_argument('--response-url'); cap.add_argument('--expect-text')
     cap.add_argument('--timeout', type=float, default=120); cap.add_argument('--settle-seconds', type=float, default=5)
     cap.add_argument('--homepage-seconds', type=float, default=20); cap.add_argument('--keep-tab', action='store_true')
+    sample = commands.add_parser('measure'); sample.add_argument('--output', required=True)
+    sample.add_argument('--seconds', type=float, default=60); sample.add_argument('--interval', type=float, default=1)
     proxy = commands.add_parser('proxy').add_subparsers(dest='action', required=True)
     relay = proxy.add_parser('serve'); relay.add_argument('--config', required=True); relay.add_argument('--port', type=int, required=True)
     relay.add_argument('--metrics')
@@ -59,6 +61,9 @@ def main(argv=None):
                 result = runtime.stop(args.phone)
             else:
                 result = runtime.status(args.pool)
+        elif args.command == 'measure':
+            from .resources import measure
+            result = measure(runtime, args.phone, args.output, seconds=args.seconds, interval=args.interval)
         elif args.command == 'proxy':
             from .proxy import serve, configure
             if args.action == 'serve':
@@ -68,7 +73,7 @@ def main(argv=None):
                                    strict_egress=getattr(args, 'strict_egress', False))
         elif args.command == 'capture':
             result = asyncio.run(capture(browser, args.url, args.output, homepage=args.homepage,
-                response_url=args.response_url, expected_text=args.expect_text, timeout=args.timeout,
+                response_url=args.response_url, expected_text=args.expect_text, expected_url=args.expect_url, timeout=args.timeout,
                 settle_seconds=args.settle_seconds, homepage_seconds=args.homepage_seconds, keep_tab=args.keep_tab))
         elif args.command == 'screenshot':
             result = browser.screenshot(args.path).metadata()

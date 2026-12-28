@@ -121,8 +121,14 @@ class Guest:
             if params['bundle_id'] != 'com.apple.mobilesafari':
                 raise ValueError('This controller launches Safari only')
             self.command('launch', params['bundle_id'])
-            result = self.foreground_from(self.snapshot())
-            return {**result, 'frontmost_verified': result['verified'] and result['bundle_id'] == params['bundle_id']}
+            deadline = time.monotonic() + min(30, self.timeout)
+            while True:
+                result = self.foreground_from(self.snapshot())
+                if result['verified'] and result['bundle_id'] == params['bundle_id']:
+                    return {**result, 'frontmost_verified': True}
+                if time.monotonic() >= deadline:
+                    raise GuestError('Safari launch was requested but its foreground was not verified')
+                time.sleep(.25)
         if method == 'apps.open_url':
             if params.get('bundle_id', 'com.apple.mobilesafari') != 'com.apple.mobilesafari':
                 raise ValueError('This controller opens URLs in Safari only')
@@ -149,7 +155,7 @@ class Guest:
         if method == 'screen.screenshot':
             with tempfile.TemporaryDirectory(prefix='ttt-screen-') as directory:
                 path = Path(directory) / 'frame.png'
-                metadata = self.command('screenshot', str(path), '3', json_output=True)
+                metadata = self.command('screenshot', str(path), '3', '--fresh=1000', json_output=True)
                 data = path.read_bytes()
             snapshot = self.snapshot()
             width, height = metadata['width'], metadata['height']
@@ -161,5 +167,5 @@ class Guest:
                 raise GuestError('Frame and logical screen geometry disagree')
             return {'mime_type': 'image/png', 'data': base64.b64encode(data).decode(),
                     'width': width, 'height': height, 'coordinate_scale': scale,
-                    'frame_age_ms': metadata.get('age_ms'), 'frame_seq': metadata.get('seq')}
+                    'frame_age_ms': metadata.get('age_ms'), 'frame_seq': metadata.get('seq'), 'frame_fresh': metadata.get('fresh')}
         raise GuestError('Unsupported simulator operation: ' + method)

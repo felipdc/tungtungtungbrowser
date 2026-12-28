@@ -40,3 +40,20 @@ different phones can run concurrently. This lock does not coordinate external
 Mobile Runner clients. Phone state persists between captures, while owned tabs
 are cleaned up. Production density depends on live page memory, rendering and
 proxy traffic; runtime sharing alone is not a capacity guarantee.
+
+The Python `capture` helper accepts an optional async `homepage_callback(session)`
+for native first-visit interactions before product navigation. It runs after the
+homepage settling interval within a bounded deadline; return JSON-serializable
+action metadata for the manifest. Use native input/selector APIs, and verify the
+actual page after each action. The helper never chooses consent or account actions
+automatically. `expected_url` is a final URL glob; `expected_text` checks serialized
+HTML, which can include hidden content. Neither substitutes for response validation
+and review of the native screenshot.
+
+Measure a running phone during a representative workload with
+`python -m tungtungtungbrowser --phone ttt-1 measure --seconds 120 --output /tmp/resources-001.jsonl`.
+The report gives average CPU cores, sampled whole-cgroup and anonymous memory
+peaks, lifetime cgroup peak, memory-event deltas and host available RAM. One core
+means one CPU-second per wall second. Shared host services are outside this phone
+cgroup; leave host headroom. Keep cold boot and warm navigation recordings separate.
+Changing the phone cgroup or its limits fails the run and preserves partial evidence.

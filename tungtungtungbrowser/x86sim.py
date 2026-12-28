@@ -79,6 +79,8 @@ class Runtime:
     def create(self, count=1, *, pool='ttt', os_version='27.2', model='iPhone 17 Pro', fast=True):
         """Create a new pool, refusing to resize or replace an existing one."""
         phone_name(pool)
+        if len(pool) > 60:
+            raise ValueError('Pool names must leave room for the phone number (maximum 60 characters)')
         if type(count) is not int or not 1 <= count <= 100:
             raise ValueError('count must be between 1 and 100')
         with self.lease(pool + '-pool' if len(pool) <= 59 else pool):
@@ -96,7 +98,12 @@ class Runtime:
             return result
 
     def start(self, phone='ttt-1', *, pool='ttt', timeout=240):
-        phone_name(phone)
+        with self.lease(phone_name(phone)):
+            return self._start(phone, pool=pool, timeout=timeout)
+
+    def _start(self, phone, *, pool, timeout):
+        if type(timeout) not in (int, float) or not 1 <= timeout <= 900:
+            raise ValueError('Startup timeout must be between 1 and 900 seconds')
         deadline = time.monotonic() + timeout
         self.run('start', phone, '--wait', min(180, timeout), timeout=timeout)
         while time.monotonic() < deadline:
@@ -113,7 +120,8 @@ class Runtime:
         raise X86SimError('Phone did not become ready before its startup deadline')
 
     def stop(self, phone='ttt-1'):
-        return self.run('stop', phone_name(phone), timeout=120)
+        with self.lease(phone_name(phone)):
+            return self.run('stop', phone, timeout=120)
 
     def device_dir(self, phone):
         return self.catalog / 'var' / ('device-a64-' + phone_name(phone))

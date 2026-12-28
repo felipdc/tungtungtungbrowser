@@ -53,3 +53,25 @@ class CaptureTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(json.loads((out / 'response-1.json').read_text())['name'], 'Example product')
             self.assertEqual(result['responses'][0]['status'], 200)
             self.assertIn('review_required', result)
+
+    async def test_unexpected_redirect_never_qualifies_capture(self):
+        class Session:
+            _page = SimpleNamespace(id_=9)
+            tab_cleanup = {'status': 'open'}
+            cleanup_errors = []
+            attachment_failure = None
+            responses = {}
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): self.tab_cleanup = {'status': 'closed'}
+            async def goto(self, url): pass
+            async def document_url(self): return 'https://example.org/login'
+            async def content(self): return '<h1>Expected product hidden in markup</h1>'
+        browser = Mock(); browser.guest.phone = 'ttt-1'
+        browser.screenshot.side_effect = lambda path: Path(path).write_bytes(b'native-frame')
+        with tempfile.TemporaryDirectory() as directory, patch('tungtungtungbrowser.capture.InspectorSession', return_value=Session()), patch('tungtungtungbrowser.capture.bootstrap_page', return_value=contextlib.nullcontext('http://127.0.0.1/bootstrap')):
+            out = Path(directory) / 'attempt'
+            with self.assertRaises(TimeoutError):
+                await capture(browser, 'https://example.org/product', out, expected_url='https://example.org/product*', timeout=1, settle_seconds=0)
+            manifest=json.loads((out/'manifest.json').read_text())
+            self.assertEqual(manifest['status'],'failed')
+            self.assertEqual(manifest['tab_cleanup']['status'],'closed')

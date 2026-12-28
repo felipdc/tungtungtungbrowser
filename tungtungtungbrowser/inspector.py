@@ -144,6 +144,9 @@ class InspectorSession:
         if (getattr(native, 'phone', None) is not None and getattr(self.transport, 'phone', None) is not None
                 and native.phone != self.transport.phone):
             raise ValueError('Browser and Inspector transport target different phones')
+        if (getattr(native, 'runtime', None) is not None and getattr(self.transport, 'runtime', None) is not None
+                and native.runtime.state != self.transport.runtime.state):
+            raise ValueError('Browser and Inspector transport target different catalogs')
         self.page_id = page_id
         self._browser_control = None
         self.browser, self.url = browser, url

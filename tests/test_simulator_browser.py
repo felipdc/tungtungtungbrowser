@@ -70,6 +70,23 @@ class NativeTests(unittest.TestCase):
 
     def test_cli_constructs_phone_and_dispatches_type(self):
         with patch('tungtungtungbrowser.cli.Browser') as browser:
-            self.assertEqual(main(['--phone', 'ttt-2', 'type', 'hello']), 0)
+            browser.return_value.type_text.return_value = {'requested': True}
+            with patch('builtins.print'):
+                self.assertEqual(main(['--phone', 'ttt-2', 'type', 'hello']), 0)
             browser.return_value.type_text.assert_called_once_with('hello')
             self.assertEqual(browser.call_args.kwargs['guest'].phone, 'ttt-2')
+
+    def test_inspector_rejects_same_phone_name_in_other_catalog(self):
+        from tungtungtungbrowser import InspectorSession, InspectorTransport
+        browser = Browser(runtime=Runtime(state='/tmp/catalog-one'))
+        transport = InspectorTransport(runtime=Runtime(state='/tmp/catalog-two'))
+        with self.assertRaisesRegex(ValueError, 'different catalogs'):
+            InspectorSession(browser=browser, transport=transport)
+
+    def test_swipe_uses_native_duration_position(self):
+        runtime = Mock()
+        import contextlib
+        runtime.lease.return_value = contextlib.nullcontext()
+        browser = Browser(guest=Guest(runtime=runtime))
+        browser.swipe(20, 300, 20, 100, seconds=.6)
+        self.assertEqual(runtime.run.call_args.args, ('swipe', '20,300', '20,100', '600', '--after', 'none'))
