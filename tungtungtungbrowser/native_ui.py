@@ -81,7 +81,15 @@ class NativeUI:
         elements = [{'role': 'application', 'app': bundle, 'pid': pid}]
         if bundle == SAFARI:
             focus = self.request(path, 'focus')
-            if focus.get('focused') and focus.get('kind') == 'textfield' and focus.get('id') == 'URL' and focus.get('label') == 'Address':
-                elements.append(dict(focus, app=bundle, pid=pid, role='textfield', value=focus.get('value', '')))
+            identified = focus.get('id') == 'URL' and focus.get('label') == 'Address'
+            # Fresh Safari can use UnifiedField without accessibility labels.
+            # Match the native Safari class and input contract, never a web field.
+            unified = (focus.get('class') == 'UnifiedField' and focus.get('text_input') is True
+                       and focus.get('placeholder') == 'Search or enter website'
+                       and not focus.get('id') and not focus.get('label'))
+            if (focus.get('focused') is True and focus.get('kind') == 'textfield'
+                    and isinstance(focus.get('value'), str) and (identified or unified)):
+                elements.append(dict(focus, app=bundle, pid=pid, role='textfield', label='Address',
+                    address_identity='safari_unified_field' if unified else 'accessibility_url'))
         return {'phone': self.phone, 'front': [bundle], 'screen': screen, 'elements': elements,
                 'source': 'native_process_and_focus', 'web_content_included': False}

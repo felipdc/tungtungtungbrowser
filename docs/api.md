@@ -10,9 +10,12 @@ request means its outcome is unknown. Input is never automatically replayed.
 `reuse_tab=True` verifies native Safari foreground identity and the address field,
 then verifies typed text before submitting. For an existing tab, supply
 `expected_url` and `expected_pid` or use `InspectorSession.goto` to bind these
-guards to the inspected document. Native accessibility currently expects Safari's
-English `Address` field label and portrait orientation. Arbitrary text beginning with `-` is rejected by
-the pinned CLI adapter.
+guards to the inspected document. Native accessibility supports Safari's English
+`Address` field and its native `UnifiedField` variant with the English search
+placeholder; portrait orientation is required. Launch and address focus retry
+bounded readiness reads, while dispatching each launch/key action only once.
+Changed foreground ownership still stops address input immediately. Arbitrary
+text beginning with `-` is rejected by the pinned CLI adapter.
 
 Use `InspectorSession(browser=browser, url=EXACT_URL)` for an existing tab or
 `new_tab_url=LOCAL_STATIC_URL` for an owned tab. Multiple matching tabs are an

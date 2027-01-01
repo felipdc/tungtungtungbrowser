@@ -45,3 +45,28 @@ class NativeUITests(unittest.TestCase):
         with patch.object(ui,'endpoints',return_value=[Path('/tmp/socket')]),patch.object(ui,'request',return_value=info):
             with self.assertRaisesRegex(X86SimError,'Unlocked'):
                 ui.foreground()
+
+    def test_fresh_safari_unified_field_is_recognized_without_ax_labels(self):
+        ui=NativeUI(Mock(),'ttt-1')
+        info={'pid':12,'bundle':'com.apple.mobilesafari'}
+        field={'focused':True,'kind':'textfield','class':'UnifiedField','text_input':True,
+               'placeholder':'Search or enter website','value':'https://example.org/',
+               'frame':[0,0,222,48]}
+        with patch.object(ui,'foreground',return_value=(Path('/tmp/socket'),info,[402,874])),patch.object(ui,'request',return_value=field):
+            address=ui.snapshot()['elements'][1]
+            self.assertEqual(address['value'],field['value'])
+            self.assertEqual(address['pid'],12)
+            self.assertEqual(address['label'],'Address')
+            self.assertEqual(address['address_identity'],'safari_unified_field')
+            self.assertNotIn('id',address)
+            for change in ({'class':'WKContentView'}, {'class':'UITextField'}, {'kind':'web'},
+                           {'text_input':False}, {'focused':False}, {'placeholder':'Email'},
+                           {'id':'page-input'}, {'label':'Password'}, {'value':None}):
+                with self.subTest(change=change),patch.object(ui,'request',return_value={**field,**change}):
+                    self.assertEqual(len(ui.snapshot()['elements']),1)
+
+    def test_unified_field_in_other_app_is_not_safari_address(self):
+        ui=NativeUI(Mock(),'ttt-1')
+        with patch.object(ui,'foreground',return_value=(Path('/tmp/socket'),{'pid':12,'bundle':'other.app'},[402,874])),patch.object(ui,'request') as request:
+            self.assertEqual(len(ui.snapshot()['elements']),1)
+            request.assert_not_called()

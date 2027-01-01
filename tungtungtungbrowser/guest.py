@@ -12,6 +12,10 @@ from .native_ui import NativeUI
 GuestError = X86SimError
 
 
+class AddressFieldUnavailable(GuestError):
+    """Safari is verified, but its native URL field is not focused yet."""
+
+
 class GuestTransportError(GuestError):
     def __init__(self, phase, cause):
         self.phase = phase
@@ -72,7 +76,7 @@ class Guest:
                   and e.get('label') == 'Address' and e.get('app') == 'com.apple.mobilesafari'
                   and e.get('pid') == expected_pid]
         if len(fields) != 1 or not isinstance(fields[0].get('value'), str):
-            raise GuestError('Unique native Safari address field is unavailable')
+            raise AddressFieldUnavailable('Unique native Safari address field is unavailable')
         field = dict(fields[0])
         field['value'] = field['value'].lstrip('\u200e\u200f')
         field['source'] = 'native_focused_field'
@@ -82,8 +86,15 @@ class Guest:
 
     def focus_address(self, expected_pid):
         self.call('input.key', name='cmd+l')
-        time.sleep(.2)
-        field = self.read_address(expected_pid)
+        deadline = time.monotonic() + min(5, self.timeout)
+        while True:
+            try:
+                field = self.read_address(expected_pid)
+                break
+            except AddressFieldUnavailable:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.1)
         frame, screen = field.get('frame'), field.get('screen')
         if (not isinstance(frame, list) or len(frame) != 4 or not isinstance(screen, list) or len(screen) != 2
                 or any(type(v) not in (float, int) or not math.isfinite(v) for v in frame + screen)):
@@ -125,11 +136,16 @@ class Guest:
             self.command('launch', params['bundle_id'])
             deadline = time.monotonic() + min(30, self.timeout)
             while True:
-                result = self.foreground_from(self.snapshot())
-                if result['verified'] and result['bundle_id'] == params['bundle_id']:
-                    return {**result, 'frontmost_verified': True}
+                error = None
+                try:
+                    result = self.foreground_from(self.snapshot())
+                    if result['verified'] and result['bundle_id'] == params['bundle_id']:
+                        return {**result, 'frontmost_verified': True}
+                except (OSError, GuestError) as cause:
+                    # Launch is dispatched once. Only readiness reads may retry.
+                    error = cause
                 if time.monotonic() >= deadline:
-                    raise GuestError('Safari launch was requested but its foreground was not verified')
+                    raise GuestError('Safari launch was requested but its foreground was not verified') from error
                 time.sleep(.25)
         if method == 'apps.open_url':
             if params.get('bundle_id', 'com.apple.mobilesafari') != 'com.apple.mobilesafari':
