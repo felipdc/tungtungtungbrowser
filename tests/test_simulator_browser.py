@@ -1,4 +1,5 @@
 import base64
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -10,7 +11,9 @@ from test_browser import NativeFixture, controlled_browser
 
 
 class NativeTests(unittest.TestCase):
+    @patch.dict(os.environ)
     def test_default_is_isolated_x86sim(self):
+        os.environ.pop('TTT_RENDER_DEVICE', None)
         browser = Browser(phone='ttt-2')
         self.assertEqual(browser.guest.phone, 'ttt-2')
         self.assertIsInstance(browser.guest.runtime, Runtime)

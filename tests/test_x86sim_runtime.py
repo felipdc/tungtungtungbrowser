@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -24,6 +25,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_environment_is_cpu_only_and_catalogs_are_isolated(self):
         with patch.dict('os.environ', {'MTLVK_DEVICE_ID': 'gpu'}):
+            os.environ.pop('TTT_RENDER_DEVICE', None)
             a = Runtime('/tmp/tool directory', '/tmp/one')
             b = Runtime('/tmp/tool directory', '/tmp/two')
             self.assertEqual(a.environment()['MTLVK_DEVICE_ID'], 'cpu')
