@@ -14,6 +14,9 @@ guards to the inspected document. Native accessibility supports Safari's English
 `Address` field and its native `UnifiedField` variant with the English search
 placeholder; portrait orientation is required. Launch and address focus retry
 bounded readiness reads, while dispatching each launch/key action only once.
+An explicit native UI busy reply permits one retry of the snapshot read sequence,
+including a fresh foreground check. Malformed replies and ambiguous ownership
+remain errors. This retry does not repeat clicks, typing or navigation.
 Changed foreground ownership still stops address input immediately. Arbitrary
 text beginning with `-` is rejected by the pinned CLI adapter.
 

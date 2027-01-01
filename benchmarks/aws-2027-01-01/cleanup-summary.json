@@ -1,0 +1,10 @@
+{
+  "completed_at": "2027-01-01T15:50:28.559295+00:00",
+  "region": "us-east-2",
+  "active_test_instances": 0,
+  "remaining_test_volumes": 0,
+  "temporary_security_group_removed": true,
+  "temporary_key_pair_removed": true,
+  "termination_schedules_removed": true,
+  "scheduler_role_and_policy_removed": true
+}

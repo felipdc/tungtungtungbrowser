@@ -1,0 +1,26 @@
+[
+  {
+    "archive": "c7i-evidence.tar.gz",
+    "sha256": "0a01a889d2fb01da79c582b0def3b456e3303cb5c5fe260f01ac2a1994ea8b8a"
+  },
+  {
+    "archive": "l4-evidence.tar.gz",
+    "sha256": "bd949225118e67ebfe88174115b04ab570de8bf74332433f1df15b0ffc644eef"
+  },
+  {
+    "archive": "m7i-evidence.tar.gz",
+    "sha256": "f5d665031c1b82ae9b1247be83c0bd032f58c31c711379b47cf34e1c5bee6c45"
+  },
+  {
+    "archive": "m7small-evidence.tar.gz",
+    "sha256": "da1ee817510315d0ac466b083348c297202ebe09092150bb26d4c46aa9db6bdd"
+  },
+  {
+    "archive": "r7i-evidence.tar.gz",
+    "sha256": "475aee1f6b31f68547ec5502972ac0021c21c8a5723a5df03690fbb3d5449486"
+  },
+  {
+    "archive": "t4-evidence.tar.gz",
+    "sha256": "e99dac351702edd02ff058e275aa788edfc206d8b90d5cdafbc80152b0d750b2"
+  }
+]

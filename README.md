@@ -89,6 +89,8 @@ python -m tungtungtungbrowser --phone workers-1 phone stop
 Pool cloning is much cheaper on a filesystem that supports reflinks, such as Btrfs.
 On other filesystems, clones can consume substantially more disk and setup time.
 Measure simultaneous active pages on your workload before choosing density.
+The [AWS CPU/GPU benchmark](benchmarks/aws-2027-01-01/README.md) compares measured
+Shopee captures, resource use and cost across three to eight concurrent phones.
 CPU rendering defaults to four llvmpipe threads, 12 display updates/second and
 fast display fidelity. Set `LP_NUM_THREADS`/`SIMFB_HZ` before boot, or create with
 `--full-resolution` for the normal display. These are per-process rendering

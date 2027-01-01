@@ -1,0 +1,73 @@
+{
+  "retrieved_on": "2027-01-01",
+  "region": "us-east-2",
+  "location": "US East (Ohio)",
+  "operating_system": "Linux",
+  "tenancy": "Shared",
+  "purchase_model": "On-Demand",
+  "source": "AWS Price List API GetProducts, us-east-1 endpoint",
+  "instances": {
+    "c7i.4xlarge": {
+      "usd_per_hour": 0.714,
+      "vcpu": 16,
+      "memory": "32 GiB",
+      "sku": "WNEREZ5HA9GZPFXY",
+      "effective_date": "2026-12-01T00:00:00Z"
+    },
+    "c7a.4xlarge": {
+      "usd_per_hour": 0.82112,
+      "vcpu": 16,
+      "memory": "32 GiB",
+      "sku": "RA6VBGEB2K8XKAMS",
+      "effective_date": "2026-12-01T00:00:00Z"
+    },
+    "m7i.4xlarge": {
+      "usd_per_hour": 0.8064,
+      "vcpu": 16,
+      "memory": "64 GiB",
+      "sku": "VM34SRHCTMHKKGF4",
+      "effective_date": "2026-12-01T00:00:00Z"
+    },
+    "r7i.2xlarge": {
+      "usd_per_hour": 0.5292,
+      "vcpu": 8,
+      "memory": "64 GiB",
+      "sku": "GPT6TX866NWYVV4F",
+      "effective_date": "2026-12-01T00:00:00Z"
+    },
+    "g4dn.2xlarge": {
+      "usd_per_hour": 0.752,
+      "vcpu": 8,
+      "memory": "32 GiB",
+      "sku": "5J6H3KYBDMQ87KDK",
+      "effective_date": "2026-12-01T00:00:00Z"
+    },
+    "g5.2xlarge": {
+      "usd_per_hour": 1.212,
+      "vcpu": 8,
+      "memory": "32 GiB",
+      "sku": "6BKQGE374ZZN28NG",
+      "effective_date": "2026-12-01T00:00:00Z"
+    },
+    "g6.2xlarge": {
+      "usd_per_hour": 0.9776,
+      "vcpu": 8,
+      "memory": "32 GiB",
+      "sku": "QU23QP46J3B7WM7Z",
+      "effective_date": "2026-12-01T00:00:00Z"
+    },
+    "m7i.2xlarge": {
+      "usd_per_hour": 0.4032,
+      "vcpu": 8,
+      "memory": "32 GiB",
+      "sku": "84VYQC8KRPWCNR4U",
+      "effective_date": "2026-12-01T00:00:00Z"
+    }
+  },
+  "host_extras": {
+    "gp3_gib": 200,
+    "gp3_usd_per_gib_month": 0.08,
+    "hours_per_month_used": 730,
+    "public_ipv4_usd_per_hour": 0.005
+  }
+}
