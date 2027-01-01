@@ -1,7 +1,7 @@
 {
   "backend": "x86sim",
-  "hardware_gpu_allowed": false,
-  "renderer": "lavapipe",
+  "hardware_gpu_allowed": true,
+  "renderer": "lavapipe (default), optional Vulkan GPU",
   "browser": "com.apple.mobilesafari",
   "page_javascript_injection_allowed": false,
   "ios_runtime": {

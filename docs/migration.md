@@ -1,6 +1,6 @@
 # Migrating from 0.1 (QEMU) to 0.2 (x86Sim)
 
-Version 0.2 has one backend: CPU-only x86Sim. QEMU launchers, VSOCK control,
+Version 0.2 uses x86Sim with CPU rendering by default and optional Vulkan GPU rendering. QEMU launchers, VSOCK control,
 Docker VM images, patched firmware helpers, VM cloning and QMP configuration are
 removed from the default source tree. Git history retains the earlier backend.
 There is no implicit fallback to QEMU.

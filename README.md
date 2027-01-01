@@ -1,6 +1,6 @@
 # tungtungtungbrowser
 
-Native Safari automation on Linux using **CPU-only x86Sim phones**. Version 0.2
+Native Safari automation on Linux using **x86Sim phones with CPU rendering by default**. Version 0.2
 replaces the QEMU backend completely. Each phone has its own persistent iOS data,
 Safari cookies, Inspector socket and optional proxy session. No GPU is required.
 
@@ -97,3 +97,15 @@ settings, not hard CPU quotas. CPU peaks during boot and complex pages are norma
 See [proxy setup](docs/proxy.md), [API and limits](docs/api.md), and
 [migration from QEMU](docs/migration.md). The MIT license covers this source;
 [third-party components](THIRD_PARTY_NOTICES.md) retain their own licenses.
+
+## Optional GPU rendering
+
+Set `TTT_RENDER_DEVICE=auto` before creating or starting phones to allow x86Sim to
+select a Vulkan GPU. Set it to `cpu` for the default software renderer, or to a
+stable GPU ID from x86Sim's `gpu list --json` output. Stop and restart existing
+phones to change their renderer. Keep the setting consistent in worker services.
+
+Install the host GPU driver first. Verify the running phone's GPU identity and
+GPU utilization before treating a run as hardware accelerated. Auto selection
+can fall back to software. Shared Metal helpers may live outside phone cgroups,
+so include whole-host CPU/RAM and GPU memory when comparing capacity.

@@ -9,6 +9,19 @@ from tungtungtungbrowser.x86sim import Runtime, X86SimError, phone_name
 
 
 class RuntimeTests(unittest.TestCase):
+    def test_explicit_renderer_override(self):
+        with patch.dict('os.environ', {'TTT_RENDER_DEVICE': 'auto'}):
+            self.assertEqual(Runtime().environment()['MTLVK_DEVICE_ID'], 'auto')
+
+    def test_renderer_accepts_stable_gpu_id_and_rejects_ambiguous_values(self):
+        identifier = 'e6eaf032-1aa4-4d1c-8123-123456789abc,10de:1eb8'
+        with patch.dict('os.environ', {'TTT_RENDER_DEVICE': identifier}):
+            self.assertEqual(Runtime().environment()['MTLVK_DEVICE_ID'], identifier)
+        for value in ['', 'gpu', '0', 'cpu\n', '../device']:
+            with patch.dict('os.environ', {'TTT_RENDER_DEVICE': value}):
+                with self.assertRaises(ValueError):
+                    Runtime().environment()
+
     def test_environment_is_cpu_only_and_catalogs_are_isolated(self):
         with patch.dict('os.environ', {'MTLVK_DEVICE_ID': 'gpu'}):
             a = Runtime('/tmp/tool directory', '/tmp/one')

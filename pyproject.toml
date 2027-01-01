@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tungtungtungbrowser"
 version = "0.2.0"
-description = "Native Safari automation with CPU-only x86Sim phones on Linux"
+description = "Native Safari automation with x86Sim phones with CPU or Vulkan GPU rendering on Linux"
 readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.11"

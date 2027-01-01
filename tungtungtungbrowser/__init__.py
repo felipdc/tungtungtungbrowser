@@ -1,4 +1,4 @@
-"""Native iOS Safari automation with the CPU-only x86Sim phone backend."""
+"""Native iOS Safari automation with the x86Sim phone backend."""
 from .browser import Browser, Screenshot
 from .guest import GuestError, GuestTransportError
 from .inspector import InspectorSession

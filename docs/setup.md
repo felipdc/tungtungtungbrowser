@@ -37,7 +37,7 @@ provisioned Btrfs volume at the chosen state location before fetching the runtim
 Do not format an existing volume with data on it. Reserve substantial disk
 headroom: downloads, extraction and copy-on-write phone activity all need space.
 
-`runtime.lock.json` pins upstream artifacts, runtime build, CPU renderer and
+`runtime.lock.json` pins upstream artifacts, runtime build, default renderer and
 source revisions. The installer verifies archive digests before extraction and
 refuses an unrecognized existing installation. Runtime fetching is separate
 because it downloads Apple software. Re-run it explicitly after an interrupted

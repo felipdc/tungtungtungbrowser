@@ -9,7 +9,7 @@ from .x86sim import Runtime
 
 
 def parser():
-    p = argparse.ArgumentParser(description='CPU-only iOS Safari automation with persistent x86Sim phones')
+    p = argparse.ArgumentParser(description='Native iOS Safari automation with persistent x86Sim phones')
     p.add_argument('--phone', default='ttt-1')
     p.add_argument('--runtime-dir')
     p.add_argument('--state-dir')

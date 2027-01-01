@@ -1,4 +1,4 @@
-"""CPU-only x86Sim installation, persistent phone profiles and native commands."""
+"""x86Sim installation, persistent phone profiles and native commands."""
 from contextlib import contextmanager
 import fcntl
 import json
@@ -32,9 +32,13 @@ class Runtime:
 
     def environment(self):
         env = os.environ.copy()
+        renderer = env.get('TTT_RENDER_DEVICE', 'cpu')
+        if renderer not in {'cpu', 'auto'} and not re.fullmatch(
+                r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12},[0-9a-fA-F]{4}:[0-9a-fA-F]{4}', renderer):
+            raise ValueError('TTT_RENDER_DEVICE must be cpu, auto, or a Vulkan UUID and PCI vendor:device ID')
         env.update(X86SIM_DATA=str(self.catalog), X86SIM_CACHE=str(self.state / 'cache'),
                    MOBILE_X86SIM_BIN=str(self.directory / 'squashfs-root/AppRun'),
-                   MTLVK_DEVICE_ID='cpu', MOBILE_X86SIM_LOW_RAM='1', MOBILE_X86SIM_SHARED_MCP='1')
+                   MTLVK_DEVICE_ID=renderer, MOBILE_X86SIM_LOW_RAM='1', MOBILE_X86SIM_SHARED_MCP='1')
         for name, default, maximum in [('LP_NUM_THREADS', '4', 64), ('SIMFB_HZ', '12', 120)]:
             value = env.get(name, default)
             if not value.isdigit() or not 1 <= int(value) <= maximum:

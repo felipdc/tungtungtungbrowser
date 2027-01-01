@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install verified upstream CPU tools outside the repository. Apple runtime is separate."""
+"""Install verified upstream tools outside the repository. Apple runtime is separate."""
 import argparse
 import fcntl
 import hashlib
@@ -38,6 +38,13 @@ def fetch(url, target, expected):
         partial.unlink(missing_ok=True)
 
 
+def compatible_receipt(installed, expected):
+    # Renderer policy metadata can change without changing any installed artifact.
+    metadata = {'hardware_gpu_allowed', 'renderer'}
+    return isinstance(installed, dict) and {k: v for k, v in installed.items() if k not in metadata} == {
+        k: v for k, v in expected.items() if k not in metadata}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--directory', type=Path, default=Path(os.environ.get('TTT_RUNTIME_DIR', '~/.cache/tungtungtungbrowser/x86sim')).expanduser())
@@ -53,7 +60,7 @@ def main():
     fcntl.flock(install_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     lock = json.loads((ROOT / 'runtime.lock.json').read_text())
     receipt = root / 'install.json'
-    if (root / 'squashfs-root').exists() and (not receipt.exists() or json.loads(receipt.read_text()) != lock):
+    if (root / 'squashfs-root').exists() and (not receipt.exists() or not compatible_receipt(json.loads(receipt.read_text()), lock)):
         raise RuntimeError('Existing runtime is unrecognized or has different pins; use a new installation directory')
     for component in ('mobile_runner', 'x86sim'):
         entry = lock[component]
