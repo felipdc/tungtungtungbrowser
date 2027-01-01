@@ -67,3 +67,10 @@ metadata, not a web accessibility tree. The upstream full `snapshot` command wal
 web DOMs using isolated-world JavaScript; the controller deliberately avoids that
 path. Use Inspector DOM methods for page inspection. Explicit calls to upstream
 commands outside this API have their own behavior.
+
+The optional async `page_callback(session)` runs once after the target URL and
+response expectations settle, before HTML and screenshot capture. Use native
+selector clicks there for dialogs that appear only on the destination page.
+Its result is recorded as `page_actions`. URL, text and response expectations
+are checked again afterward. The callback shares the capture deadline and is
+never replayed automatically, including if it navigates or raises an error.

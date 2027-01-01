@@ -46,7 +46,7 @@ def write_json(path, value):
 
 async def capture(browser, url, destination, *, homepage=None, response_url=None,
                   expected_text=None, timeout=120, settle_seconds=5, homepage_seconds=20,
-                  keep_tab=False, expected_url=None, homepage_callback=None):
+                  keep_tab=False, expected_url=None, homepage_callback=None, page_callback=None):
     web_url(url)
     if homepage is not None:
         web_url(homepage)
@@ -58,6 +58,8 @@ async def capture(browser, url, destination, *, homepage=None, response_url=None
         raise ValueError('expected_url must be a nonempty URL glob')
     if homepage_callback is not None and (homepage is None or not callable(homepage_callback)):
         raise ValueError('homepage_callback requires a homepage and an async callable')
+    if page_callback is not None and not callable(page_callback):
+        raise ValueError('page_callback must be callable')
     out = Path(destination).resolve()
     out.mkdir(parents=True, exist_ok=False, mode=0o700)
     manifest = {'backend': 'x86sim', 'phone': browser.guest.phone, 'requested_url': url,
@@ -90,6 +92,7 @@ async def capture(browser, url, destination, *, homepage=None, response_url=None
                 response_bytes = 0
                 deadline = time.monotonic() + timeout
                 matched_at = None
+                page_callback_used = False
                 while time.monotonic() < deadline:
                     if response_url:
                         for key, response in list(session.responses.items()):
@@ -126,6 +129,13 @@ async def capture(browser, url, destination, *, homepage=None, response_url=None
                             if matched_at is None:
                                 matched_at = time.monotonic()
                             if time.monotonic() - matched_at >= settle_seconds:
+                                if page_callback is not None and not page_callback_used:
+                                    page_callback_used = True
+                                    async with asyncio.timeout(max(.1, deadline - time.monotonic())):
+                                        manifest['page_actions'] = await page_callback(session)
+                                    # Actions can navigate. Recheck the document before saving it.
+                                    matched_at = None
+                                    continue
                                 html = await session.content()
                                 confirmed_url = await session.document_url()
                                 text_ok = expected_text is None or expected_text in html

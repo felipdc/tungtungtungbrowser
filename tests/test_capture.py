@@ -46,9 +46,13 @@ class CaptureTests(unittest.IsolatedAsyncioTestCase):
         browser = Mock(); browser.guest.phone = 'ttt-1'
         with tempfile.TemporaryDirectory() as directory, patch('tungtungtungbrowser.capture.InspectorSession', return_value=Session()), patch('tungtungtungbrowser.capture.bootstrap_page', return_value=contextlib.nullcontext('http://127.0.0.1/bootstrap')):
             out = Path(directory) / 'attempt'
+            callback = AsyncMock(return_value={'dismissed': True})
             result = await capture(browser, 'https://example.org/product', out, response_url='*/api/*',
+                                   page_callback=callback,
                                    expected_text='Example product', settle_seconds=0)
             self.assertEqual(result['status'], 'captured')
+            callback.assert_awaited_once()
+            self.assertEqual(result['page_actions'], {'dismissed': True})
             self.assertEqual(result['tab_cleanup']['status'], 'closed')
             self.assertEqual(json.loads((out / 'response-1.json').read_text())['name'], 'Example product')
             self.assertEqual(result['responses'][0]['status'], 200)
@@ -75,3 +79,28 @@ class CaptureTests(unittest.IsolatedAsyncioTestCase):
             manifest=json.loads((out/'manifest.json').read_text())
             self.assertEqual(manifest['status'],'failed')
             self.assertEqual(manifest['tab_cleanup']['status'],'closed')
+
+    async def test_page_callback_redirect_is_revalidated_without_replay(self):
+        class Session:
+            _page = SimpleNamespace(id_=9)
+            tab_cleanup = {'status': 'open'}
+            cleanup_errors = []
+            attachment_failure = None
+            responses = {}
+            url = 'https://example.org/product'
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): self.tab_cleanup = {'status': 'closed'}
+            async def goto(self, url): pass
+            async def document_url(self): return self.url
+            async def content(self): raise AssertionError('Redirected HTML must not be captured')
+        session=Session()
+        async def redirect(page): page.url='https://example.org/login'
+        callback=AsyncMock(side_effect=redirect)
+        browser=Mock();browser.guest.phone='ttt-1'
+        browser.screenshot.side_effect=lambda path:Path(path).write_bytes(b'failure-frame')
+        with tempfile.TemporaryDirectory() as directory, patch('tungtungtungbrowser.capture.InspectorSession', return_value=session), patch('tungtungtungbrowser.capture.bootstrap_page', return_value=contextlib.nullcontext('http://127.0.0.1/bootstrap')):
+            out=Path(directory)/'attempt'
+            with self.assertRaises(TimeoutError):
+                await capture(browser,'https://example.org/product',out,expected_url='https://example.org/product',page_callback=callback,timeout=1,settle_seconds=0)
+            callback.assert_awaited_once()
+            self.assertFalse((out/'page.html').exists())
