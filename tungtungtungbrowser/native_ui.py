@@ -4,11 +4,16 @@ import json
 import math
 from pathlib import Path
 import socket
+import time
 
 from .x86sim import X86SimError
 
 SAFARI = 'com.apple.mobilesafari'
 SPRINGBOARD = 'com.apple.springboard'
+
+
+class NativeReadUnavailable(X86SimError):
+    """A native process did not answer during a transient UI transition."""
 
 
 class NativeUI:
@@ -47,6 +52,16 @@ class NativeUI:
         return value
 
     def foreground(self):
+        deadline = time.monotonic() + self.timeout
+        while True:
+            try:
+                return self._foreground_once()
+            except NativeReadUnavailable:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(min(.1, max(0, deadline - time.monotonic())))
+
+    def _foreground_once(self):
         paths = self.endpoints()
         def read(path):
             try:
@@ -65,7 +80,7 @@ class NativeUI:
         if not active:
             # A silent app must not be silently treated as the home screen.
             if any(v is None for _, v in responses):
-                raise X86SimError('A foreground process did not answer')
+                raise NativeReadUnavailable('A foreground process did not answer')
             active = springboard
         path, value = active[0]
         screen = value.get('screen', [])[:2]
