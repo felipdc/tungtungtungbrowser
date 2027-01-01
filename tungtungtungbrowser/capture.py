@@ -93,6 +93,7 @@ async def capture(browser, url, destination, *, homepage=None, response_url=None
                 deadline = time.monotonic() + timeout
                 matched_at = None
                 page_callback_used = False
+                page_callback_running = False
                 while time.monotonic() < deadline:
                     if response_url:
                         for key, response in list(session.responses.items()):
@@ -131,8 +132,10 @@ async def capture(browser, url, destination, *, homepage=None, response_url=None
                             if time.monotonic() - matched_at >= settle_seconds:
                                 if page_callback is not None and not page_callback_used:
                                     page_callback_used = True
+                                    page_callback_running = True
                                     async with asyncio.timeout(max(.1, deadline - time.monotonic())):
                                         manifest['page_actions'] = await page_callback(session)
+                                    page_callback_running = False
                                     # Actions can navigate. Recheck the document before saving it.
                                     matched_at = None
                                     continue
@@ -148,6 +151,8 @@ async def capture(browser, url, destination, *, homepage=None, response_url=None
                         else:
                             matched_at = None
                     except DocumentChangedError:
+                        if page_callback_running:
+                            raise
                         pass
                     await asyncio.sleep(1)
                 else:

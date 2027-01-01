@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 from tungtungtungbrowser.capture import capture
+from tungtungtungbrowser.inspector import DocumentChangedError
 
 
 class CaptureTests(unittest.IsolatedAsyncioTestCase):
@@ -104,3 +105,9 @@ class CaptureTests(unittest.IsolatedAsyncioTestCase):
                 await capture(browser,'https://example.org/product',out,expected_url='https://example.org/product',page_callback=callback,timeout=1,settle_seconds=0)
             callback.assert_awaited_once()
             self.assertFalse((out/'page.html').exists())
+
+            session.url='https://example.org/product'
+            failed_callback=AsyncMock(side_effect=DocumentChangedError('callback document changed'))
+            with self.assertRaisesRegex(DocumentChangedError,'callback document changed'):
+                await capture(browser,session.url,Path(directory)/'callback-error',page_callback=failed_callback,timeout=1,settle_seconds=0)
+            failed_callback.assert_awaited_once()
