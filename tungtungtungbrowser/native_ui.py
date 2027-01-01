@@ -43,12 +43,17 @@ class NativeUI:
             value = json.loads(data)
         except ValueError as error:
             raise X86SimError('Invalid native UI JSON') from error
-        if not isinstance(value, dict) or value.get('error'):
+        if not isinstance(value, dict):
             raise X86SimError('Native UI process could not answer')
-        if operation == 'info':
+        busy = value.get('error') == 'busy: the main thread did not answer in time'
+        if operation == 'info' or busy:
             pid = int(path.stem.rsplit('-', 1)[1])
             if value.get('pid') != pid:
                 raise X86SimError('Native process identity does not match its socket')
+        if busy:
+            raise NativeReadUnavailable('Native UI thread is temporarily busy')
+        if value.get('error'):
+            raise X86SimError('Native UI process could not answer')
         return value
 
     def foreground(self):
@@ -91,6 +96,18 @@ class NativeUI:
         return path, value, screen
 
     def snapshot(self):
+        # A focus read can lose a UI scheduling window after foreground was
+        # verified. Retry the read sequence once, including foreground identity.
+        # This method sends no input, and does not retry malformed/ambiguous state.
+        for attempt in range(2):
+            try:
+                return self._snapshot_once()
+            except NativeReadUnavailable:
+                if attempt:
+                    raise
+                time.sleep(.1)
+
+    def _snapshot_once(self):
         path, info, screen = self.foreground()
         bundle, pid = info['bundle'], info['pid']
         elements = [{'role': 'application', 'app': bundle, 'pid': pid}]

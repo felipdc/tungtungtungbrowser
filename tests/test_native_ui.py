@@ -10,6 +10,46 @@ from tungtungtungbrowser import X86SimError
 
 
 class NativeUITests(unittest.TestCase):
+    def test_busy_reply_requires_matching_process_identity(self):
+        for operation in ('info', 'focus'):
+            for pid, error_type in ((12, NativeReadUnavailable), (99, X86SimError)):
+                with self.subTest(operation=operation, pid=pid):
+                    stream = Mock()
+                    stream.__enter__ = Mock(return_value=stream)
+                    stream.__exit__ = Mock(return_value=False)
+                    file = Mock()
+                    file.__enter__ = Mock(return_value=file)
+                    file.__exit__ = Mock(return_value=False)
+                    file.readline.return_value = (json.dumps({'pid':pid,
+                        'error':'busy: the main thread did not answer in time'})+'\n').encode()
+                    stream.makefile.return_value = file
+                    with patch('socket.socket', return_value=stream):
+                        with self.assertRaises(error_type) as caught:
+                            NativeUI(Mock(), 'ttt-1').request(Path('/tmp/native-12.sock'), operation)
+                        if pid == 99:
+                            self.assertNotIsInstance(caught.exception, NativeReadUnavailable)
+
+    def test_busy_focus_rechecks_foreground_before_retry(self):
+        ui = NativeUI(Mock(), 'ttt-1')
+        safari = (Path('/tmp/safari-12.sock'), {'pid':12,'bundle':'com.apple.mobilesafari'}, [402,874])
+        other = (Path('/tmp/other-13.sock'), {'pid':13,'bundle':'other.app'}, [402,874])
+        with patch.object(ui, 'foreground', side_effect=[safari, other]) as front, \
+                patch.object(ui, 'request', side_effect=NativeReadUnavailable('busy')) as request:
+            result = ui.snapshot()
+            self.assertEqual(result['front'], ['other.app'])
+            self.assertEqual(result['elements'][0]['pid'], 13)
+            self.assertEqual(front.call_count, 2)
+            request.assert_called_once_with(safari[0], 'focus')
+
+    def test_snapshot_busy_retry_is_bounded_and_other_errors_are_final(self):
+        ui = NativeUI(Mock(), 'ttt-1')
+        for error, attempts in ((NativeReadUnavailable('busy'), 2), (X86SimError('invalid'), 1)):
+            with self.subTest(error=type(error).__name__), \
+                    patch.object(ui, '_snapshot_once', side_effect=error) as read:
+                with self.assertRaises(type(error)):
+                    ui.snapshot()
+                self.assertEqual(read.call_count, attempts)
+
     def test_native_protocol_is_bounded_and_reads_no_web_tree(self):
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/'x86sim-ax-device-12.sock'
